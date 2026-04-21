@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shared Clipboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #0f172a;
+            --glass-bg: rgba(30, 41, 59, 0.65);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --success: #10b981;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-base);
+            background-image: 
+                radial-gradient(at 10% 20%, rgba(59, 130, 246, 0.15) 0px, transparent 50%),
+                radial-gradient(at 90% 80%, rgba(16, 185, 129, 0.1) 0px, transparent 50%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .clipboard-container {
+            width: 100%;
+            max-width: 800px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 2rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            transition: transform 0.3s ease;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 2rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #60a5fa, #34d399);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .network-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            background: rgba(0,0,0,0.2);
+            padding: 0.4rem 1rem;
+            border-radius: 20px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--success);
+            box-shadow: 0 0 10px var(--success);
+            transition: background-color 0.3s;
+        }
+
+        .editor-area {
+            position: relative;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 40vh;
+            background: rgba(15, 23, 42, 0.4);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            color: var(--text-primary);
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.1rem;
+            line-height: 1.6;
+            resize: vertical;
+            outline: none;
+            box-sizing: border-box;
+            transition: all 0.3s ease;
+        }
+
+        textarea:focus {
+            border-color: rgba(59, 130, 246, 0.5);
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+        }
+
+        .controls {
+            display: flex;
+            justify-content: flex-end;
+            gap: 1rem;
+        }
+
+        button {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.8rem 1.5rem;
+            border-radius: 12px;
+            border: none;
+            font-family: inherit;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        button:active {
+            transform: scale(0.97);
+        }
+
+        .btn-copy {
+            background-color: transparent;
+            color: var(--text-primary);
+            border: 1px solid var(--glass-border);
+        }
+
+        .btn-copy:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-save {
+            background-color: var(--accent);
+            color: white;
+            box-shadow: 0 4px 14px 0 rgba(59, 130, 246, 0.39);
+        }
+
+        .btn-save:hover {
+            background-color: var(--accent-hover);
+            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.23);
+        }
+
+        .icon {
+            width: 20px;
+            height: 20px;
+        }
+
+        /* Toast notifications */
+        #toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--success);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 30px;
+            font-weight: 600;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        #toast.visible {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        @media (max-width: 600px) {
+            .controls {
+                flex-direction: column;
+            }
+            button {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="clipboard-container">
+        <header class="header">
+            <h1>Shared Clipboard</h1>
+            <div class="network-status">
+                <div class="status-dot" id="indicator"></div>
+                <span id="statusText">Conectado</span>
+            </div>
+        </header>
+
+        <div class="editor-area">
+            <textarea id="content" placeholder="Escribe tu texto mágico aquí... Se sincronizará globalmente al guardar."></textarea>
+        </div>
+
+        <div class="controls">
+            <button class="btn-copy" id="btnCopy">
+                <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                Copiar
+            </button>
+            <button class="btn-save" id="btnSave">
+                <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                Actualizar / Guardar
+            </button>
+        </div>
+    </div>
+
+    <div id="toast">✅ ¡Acción completada!</div>
+
+    <script>
+        const DOM = {
+            textarea: document.getElementById('content'),
+            btnSave: document.getElementById('btnSave'),
+            btnCopy: document.getElementById('btnCopy'),
+            statusText: document.getElementById('statusText'),
+            indicator: document.getElementById('indicator'),
+            toast: document.getElementById('toast')
+        };
+
+        const updateStatus = (text, color) => {
+            DOM.statusText.innerText = text;
+            DOM.indicator.style.backgroundColor = color;
+            DOM.indicator.style.boxShadow = `0 0 10px ${color}`;
+        };
+
+        const showToast = (message, isError = false) => {
+            DOM.toast.innerHTML = isError ? `❌ ${message}` : `✅ ${message}`;
+            DOM.toast.style.background = isError ? '#ef4444' : 'var(--success)';
+            DOM.toast.classList.add('visible');
+            setTimeout(() => DOM.toast.classList.remove('visible'), 3000);
+        };
+
+        const loadContent = async () => {
+            try {
+                updateStatus("Cargando...", "#fbbf24");
+                const res = await fetch('/api/text');
+                if(!res.ok) throw new Error("Network error");
+                const data = await res.json();
+                DOM.textarea.value = data.content;
+                updateStatus("Sincronizado", "var(--success)");
+            } catch (err) {
+                updateStatus("Desconectado", "#ef4444");
+                console.error("Fetch error:", err);
+            }
+        };
+
+        const saveContent = async () => {
+            try {
+                updateStatus("Guardando...", "#fbbf24");
+                DOM.btnSave.disabled = true;
+                
+                const res = await fetch('/api/text', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content: DOM.textarea.value })
+                });
+
+                if(!res.ok) throw new Error("Network error");
+                
+                updateStatus("Sincronizado", "var(--success)");
+                showToast("Texto guardado en la nube");
+            } catch (err) {
+                updateStatus("Error al guardar", "#ef4444");
+                showToast("Error de conexión", true);
+            } finally {
+                DOM.btnSave.disabled = false;
+            }
+        };
+
+        DOM.btnSave.addEventListener('click', saveContent);
+
+        DOM.btnCopy.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(DOM.textarea.value);
+                showToast("¡Texto copiado!");
+            } catch (err) {
+                // Fallback
+                DOM.textarea.select();
+                document.execCommand('copy');
+                showToast("¡Texto copiado!");
+            }
+        });
+
+        // Initialize
+        loadContent();
+    </script>
+</body>
+</html>
