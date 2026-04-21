@@ -32,7 +32,7 @@ class TextContent(BaseModel):
 @app.get("/", response_class=HTMLResponse)
 async def read_root(request: Request):
     """Render the main UI."""
-    return templates.TemplateResponse("index.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="index.html")
 
 @app.get("/api/text")
 async def get_text():
